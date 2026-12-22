@@ -31,6 +31,12 @@ jobs:
           # 删除 flutter create 自动生成的模板测试（引用不存在的 MyApp/material_ui），避免 analyze 噪音
           rm -f test/widget_test.dart
 
+      - name: 注入 iOS 应用图标
+        run: |
+          rm -rf ios/Runner/Assets.xcassets/AppIcon.appiconset
+          cp -R assets/ios/AppIcon.appiconset ios/Runner/Assets.xcassets/AppIcon.appiconset
+          ls ios/Runner/Assets.xcassets/AppIcon.appiconset | head -5
+
       - name: 配置 Info.plist 权限与网络
         run: |
           python3 - <<'PY'

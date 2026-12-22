@@ -107,6 +107,9 @@ jobs:
       - name: 生成 Windows 工程目录
         run: flutter create --platforms=windows --project-name maka_rebuild --no-pub .
 
+      - name: 注入 Windows 应用图标
+        run: Copy-Item assets/app_icon.ico windows/runner/resources/app_icon.ico -Force
+
       - name: 安装依赖
         run: flutter pub get
 
