@@ -1,0 +1,84 @@
+name: 构建 iOS IPA（玛卡之声社区）
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'ios-*'
+
+jobs:
+  build:
+    name: 在 macOS 上编译 Flutter iOS
+    runs-on: macos-latest        # 自带 Xcode + CocoaPods（不要用 macos-14）
+    timeout-minutes: 45
+
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Flutter（stable）
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 显示版本
+        run: flutter --version
+
+      - name: 生成 iOS 工程目录
+        run: flutter create --platforms=ios --project-name maka_rebuild --no-pub .
+
+      - name: 配置 Info.plist 权限与网络
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          p = 'ios/Runner/Info.plist'
+          with open(p, 'rb') as f:
+              d = plistlib.load(f)
+          d['NSMicrophoneUsageDescription'] = '用于发送语音消息'
+          d['NSAppTransportSecurity'] = {'NSAllowsArbitraryLoadsInWebContent': True}
+          with open(p, 'wb') as f:
+              plistlib.dump(d, f)
+          print('Info.plist 已配置')
+          PY
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 分析代码（仅警告，不阻断构建）
+        continue-on-error: true
+        run: flutter analyze || true
+
+      - name: 编译 iOS（无签名）
+        # Flutter 3.50 用 Swift Package Manager 管理插件，无需 Podfile。
+        # 无签名收尾可能报 Development Team 错误退出，但 Runner.app 通常已生成，
+        # 因此容错后校验产物是否存在。
+        run: |
+          flutter build ios --release --no-codesign || true
+          echo "=== 查找生成的 Runner.app ==="
+          find build/ios -name "Runner.app" -type d 2>/dev/null || true
+          if [ -d "build/ios/iphoneos/Runner.app" ]; then
+            echo "Runner.app 已生成（iphoneos）"
+          elif [ -d "build/ios/Release-iphoneos/Runner.app" ]; then
+            mkdir -p build/ios/iphoneos
+            cp -R build/ios/Release-iphoneos/Runner.app build/ios/iphoneos/Runner.app
+            echo "Runner.app 已生成（Release-iphoneos，已复制）"
+          else
+            echo "::error::未找到 Runner.app，编译确实失败"
+            exit 1
+          fi
+
+      - name: 打包为未签名 IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry maka-community-0.5.0-ios.ipa Payload
+          ls -lh maka-community-0.5.0-ios.ipa
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: maka-community-ios-unsigned
+          path: maka-community-0.5.0-ios.ipa
+          if-no-files-found: error
+          retention-days: 30

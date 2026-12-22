@@ -1,0 +1,29 @@
+name: maka_rebuild
+description: 玛卡之声社区重制版（Flutter）
+publish_to: 'none'
+version: 0.5.0+16
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  shared_preferences: ^2.3.0
+  socket_io_client: ^3.1.2
+  webview_flutter: ^4.7.0
+  record: ^6.1.0
+  path_provider: ^2.1.4
+  share_plus: ^10.1.4
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/app_icon.png
