@@ -10,6 +10,26 @@ class AppState extends ChangeNotifier {
   final Api api;
   Map<String, dynamic>? user;
   Map<String, dynamic> site = {};
+  int unreadDM = 0;
+
+  /// 刷新私信未读总数（会话项 unread 字段求和）。
+  Future<void> refreshUnreadDM() async {
+    try {
+      final d = await api.get('/api/dm/conversations');
+      final items = (d is Map && d['items'] is List) ? d['items'] as List : const [];
+      int sum = 0;
+      for (final c in items) {
+        if (c is Map) {
+          final u = c['unread'];
+          if (u is num) sum += u.round();
+        }
+      }
+      if (unreadDM != sum) {
+        unreadDM = sum;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
 
   bool get loggedIn => user != null;
   bool get isAdmin {

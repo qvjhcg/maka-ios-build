@@ -61,6 +61,13 @@ class _HomeShellState extends State<HomeShell> {
   int index = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // 启动时刷新私信未读数（用于底部角标）
+    widget.app.refreshUnreadDM();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final app = widget.app;
     final pages = <Widget>[
@@ -69,31 +76,31 @@ class _HomeShellState extends State<HomeShell> {
       FeaturesPage(app: app),
       SettingsPage(app: app),
     ];
+    final unread = app.unreadDM;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('玛卡之声社区'),
-        actions: [
-          IconButton(
-            tooltip: '发帖',
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () async {
-              final ok = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(builder: (_) => ComposerPage(app: app)),
-              );
-              if (ok == true) setState(() {});
-            },
-          ),
-        ],
-      ),
+      // 注意：不设全局 appBar，避免与子页自己的 AppBar 叠加成"遮罩"。
       body: IndexedStack(index: index, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
-        onDestinationSelected: (i) => setState(() => index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.dynamic_feed), label: '动态'),
-          NavigationDestination(icon: Icon(Icons.chat_outlined), label: '私信'),
-          NavigationDestination(icon: Icon(Icons.apps), label: '功能'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: '设置'),
+        onDestinationSelected: (i) {
+          setState(() => index = i);
+          // 进入私信页时刷新未读
+          if (i == 1) app.refreshUnreadDM();
+        },
+        destinations: [
+          const NavigationDestination(
+              icon: Icon(Icons.dynamic_feed), label: '动态'),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text(unread > 99 ? '99+' : '$unread'),
+              child: const Icon(Icons.chat_outlined),
+            ),
+            label: '私信',
+          ),
+          const NavigationDestination(icon: Icon(Icons.apps), label: '功能'),
+          const NavigationDestination(
+              icon: Icon(Icons.settings_outlined), label: '设置'),
         ],
       ),
     );

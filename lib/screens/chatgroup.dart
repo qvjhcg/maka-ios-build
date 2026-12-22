@@ -1,6 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
+import 'voice.dart';
 
 /// 群聊内部页：消息 + 成员管理 + 邀请 + 退出。
 class ChatGroupPage extends StatefulWidget {
@@ -81,6 +86,36 @@ class _ChatGroupPageState extends State<ChatGroupPage> {
       _load();
     } catch (e) {
       _snack(e.toString());
+    }
+  }
+
+  Future<void> _sendImage() async {
+    try {
+      final picker = ImagePicker();
+      final XFile? picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final req = http.MultipartRequest(
+        'POST',
+        Uri.parse('${widget.app.api.baseUrl}/api/upload/media'),
+      );
+      req.headers['Authorization'] = 'Bearer ${widget.app.api.token}';
+      req.files.add(await http.MultipartFile.fromPath('file', picked.path));
+      final res = await req.send();
+      final body = await res.stream.bytesToString();
+      final data = jsonDecode(body);
+      final url = (data is Map ? (data['url'] ?? '') : '').toString();
+      if (url.isEmpty) throw Exception('上传失败');
+      await widget.app.api.post(
+        '/api/chats/${widget.chatId}/messages',
+        {'content': url, 'type': 'image'},
+      );
+      _load();
+    } catch (e) {
+      _snack('发送图片失败：$e');
     }
   }
 
@@ -215,6 +250,40 @@ class _ChatGroupPageState extends State<ChatGroupPage> {
     }
   }
 
+  Widget _buildContent(Map<String, dynamic> m) {
+    final t = m['type']?.toString() ?? 'text';
+    final content = m['content']?.toString() ?? '';
+    final url = content.startsWith('http')
+        ? content
+        : '${widget.app.api.baseUrl}$content';
+    if (t == 'image' || content.toLowerCase().endsWith('.jpg') ||
+        content.toLowerCase().endsWith('.png') ||
+        content.toLowerCase().endsWith('.jpeg') ||
+        content.toLowerCase().endsWith('.webp')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.network(
+          url,
+          width: 180,
+          errorBuilder: (_, __, ___) => Container(
+            width: 180,
+            height: 120,
+            color: Colors.black12,
+            child: const Icon(Icons.broken_image),
+          ),
+        ),
+      );
+    }
+    if (t == 'voice') {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.volume_up, size: 18),
+        const SizedBox(width: 6),
+        Text('${m['duration'] ?? 0} 秒语音'),
+      ]);
+    }
+    return Text(content);
+  }
+
   void _snack(String m) {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
@@ -332,7 +401,7 @@ class _ChatGroupPageState extends State<ChatGroupPage> {
                                     Text((m['display_name'] ?? '').toString(),
                                         style: const TextStyle(
                                             fontSize: 10, color: Colors.grey)),
-                                  Text(m['content']?.toString() ?? ''),
+                                  _buildContent(m),
                                 ],
                               ),
                             ),
@@ -343,20 +412,49 @@ class _ChatGroupPageState extends State<ChatGroupPage> {
                     SafeArea(
                       child: Padding(
                         padding: const EdgeInsets.all(8),
-                        child: Row(children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _input,
-                              decoration: const InputDecoration(
-                                hintText: '输入消息…',
-                                border: OutlineInputBorder(),
-                                isDense: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: VoiceRecorderButton(
+                                app: widget.app,
+                                small: true,
+                                onSend: (url, dur) async {
+                                  try {
+                                    await widget.app.api.post(
+                                      '/api/chats/${widget.chatId}/messages',
+                                      {'content': url, 'type': 'voice', 'duration': dur},
+                                    );
+                                    _load();
+                                  } catch (e) {
+                                    _snack(e.toString());
+                                  }
+                                },
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton(onPressed: _send, child: const Text('发送')),
-                        ]),
+                            const SizedBox(height: 8),
+                            Row(children: [
+                              IconButton(
+                                tooltip: '发送图片',
+                                icon: const Icon(Icons.image_outlined),
+                                onPressed: _sendImage,
+                              ),
+                              Expanded(
+                                child: TextField(
+                                  controller: _input,
+                                  decoration: const InputDecoration(
+                                    hintText: '输入消息…',
+                                    border: OutlineInputBorder(),
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton(onPressed: _send, child: const Text('发送')),
+                            ]),
+                          ],
+                        ),
                       ),
                     ),
                   ],

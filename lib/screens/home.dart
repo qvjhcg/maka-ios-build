@@ -10,6 +10,9 @@ import 'package:flutter/services.dart';
 
 import '../app_state.dart';
 import 'post_detail.dart';
+import 'search_page.dart';
+import 'composer.dart';
+import 'user_profile.dart';
 
 /// 首页：签到、头像、身份徽章、时间、编号、点赞（乐观）、助推、评论、分享海报、搜索。
 class HomePage extends StatefulWidget {
@@ -316,70 +319,10 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _search() async {
-    final ctrl = TextEditingController();
-    final q = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('搜索帖子/用户'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-              hintText: '输入关键词…', border: OutlineInputBorder()),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-              child: const Text('搜索')),
-        ],
-      ),
-    );
-    if (q == null || q.isEmpty) return;
-    try {
-      final d = await widget.app
-          .api
-          .get('/api/search?q=${Uri.encodeComponent(q)}');
-      final postItems =
-          (d is Map && d['posts'] is List) ? d['posts'] as List : const [];
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('搜索：$q'),
-          content: SizedBox(
-            width: 360,
-            height: 360,
-            child: ListView(
-              children: [
-                for (final p in postItems)
-                  ListTile(
-                    dense: true,
-                    title: Text((p['content'] ?? '').toString(),
-                        maxLines: 2, overflow: TextOverflow.ellipsis),
-                    subtitle: Text('#${p['id']} · ${p['author']?['display_name'] ?? ''}'),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => PostDetailPage(
-                              app: widget.app, postId: p['id'] as int)));
-                    },
-                  ),
-                if (postItems.isEmpty)
-                  const Padding(
-                      padding: EdgeInsets.all(16), child: Text('没有找到相关帖子')),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭')),
-          ],
-        ),
-      );
-    } catch (e) {
-      _snack(e.toString());
-    }
+  void _search() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SearchPage(app: widget.app),
+    ));
   }
 
   void _snack(String msg) {
@@ -479,16 +422,40 @@ class _HomePageState extends State<HomePage> {
       ));
     }
 
-    return Column(
-      children: [
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(padding: const EdgeInsets.all(10), children: children),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('玛卡之声社区'),
+        actions: [
+          IconButton(
+            tooltip: '搜索',
+            icon: const Icon(Icons.search_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const SearchPage(app: app),
+            )),
           ),
-        ),
-        _FooterLinks(app: app, onSearch: _search),
-      ],
+          IconButton(
+            tooltip: '发帖',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                builder: (_) => ComposerPage(app: app),
+              ));
+              if (ok == true) _refresh();
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(padding: const EdgeInsets.all(10), children: children),
+            ),
+          ),
+          _FooterLinks(app: app, onSearch: _search),
+        ],
+      ),
     );
   }
 }
@@ -574,6 +541,18 @@ class _PostCard extends StatelessWidget {
   final VoidCallback onComment;
   final VoidCallback onOpen;
 
+  static void _openUser(BuildContext context, AppState app, Map<String, dynamic> author) {
+    final uid = author['id'];
+    if (uid == null) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => UserProfilePage(
+        app: app,
+        userId: uid as int,
+        name: author['display_name']?.toString(),
+      ),
+    ));
+  }
+
   static String _timeAgo(dynamic ts) {
     if (ts == null) return '';
     final d = DateTime.fromMillisecondsSinceEpoch((ts as num).toInt());
@@ -607,47 +586,53 @@ class _PostCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundImage: author['avatar'] != null &&
-                            author['avatar'].toString().isNotEmpty
-                        ? NetworkImage('${app.api.baseUrl}${author['avatar']}')
-                        : null,
-                    child: author['avatar'] == null ||
-                            author['avatar'].toString().isEmpty
-                        ? Text((author['display_name']?.toString() ?? '?')
-                            .substring(0, 1))
-                        : null,
+                  GestureDetector(
+                    onTap: () => _openUser(context, app, author),
+                    child: CircleAvatar(
+                      radius: 16,
+                      backgroundImage: author['avatar'] != null &&
+                              author['avatar'].toString().isNotEmpty
+                          ? NetworkImage('${app.api.baseUrl}${author['avatar']}')
+                          : null,
+                      child: author['avatar'] == null ||
+                              author['avatar'].toString().isEmpty
+                          ? Text((author['display_name']?.toString() ?? '?')
+                              .substring(0, 1))
+                          : null,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          Flexible(
-                            child: Text(author['display_name']?.toString() ?? '匿名',
-                                style: const TextStyle(fontWeight: FontWeight.bold)),
-                          ),
-                          if (author['official_badge'] == true)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 4),
-                              child: _Badge(
-                                  text: author['official_title']?.toString() != null &&
-                                          author['official_title'].toString().isNotEmpty
-                                      ? author['official_title'].toString()
-                                      : '官方'),
+                    child: GestureDetector(
+                      onTap: () => _openUser(context, app, author),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            Flexible(
+                              child: Text(author['display_name']?.toString() ?? '匿名',
+                                  style: const TextStyle(fontWeight: FontWeight.bold)),
                             ),
-                          if (customTitle.isNotEmpty && author['official_badge'] != true)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 4),
-                              child: _Badge(text: customTitle),
-                            ),
-                        ]),
-                        Text(
-                            '${_timeAgo(post['created_at'])} · #${post['id']}',
-                            style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                      ],
+                            if (author['official_badge'] == true)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4),
+                                child: _Badge(
+                                    text: author['official_title']?.toString() != null &&
+                                            author['official_title'].toString().isNotEmpty
+                                        ? author['official_title'].toString()
+                                        : '官方'),
+                              ),
+                            if (customTitle.isNotEmpty && author['official_badge'] != true)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4),
+                                child: _Badge(text: customTitle),
+                              ),
+                          ]),
+                          Text(
+                              '${_timeAgo(post['created_at'])} · #${post['id']}',
+                              style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        ],
+                      ),
                     ),
                   ),
                   IconButton(

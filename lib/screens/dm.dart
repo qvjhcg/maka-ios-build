@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
 import 'voice.dart';
@@ -48,6 +51,15 @@ class _DmPageState extends State<DmPage> {
         dmRequests = (r is Map && r['items'] is List) ? List<dynamic>.from(r['items'] as List) : [];
       } catch (_) {}
       if (mounted) setState(() => loading = false);
+      // 同步全局未读角标
+      int sum = 0;
+      for (final c in conversations) {
+        if (c is Map && c['unread'] is num) sum += (c['unread'] as num).round();
+      }
+      if (widget.app.unreadDM != sum) {
+        widget.app.unreadDM = sum;
+        widget.app.notifyListeners();
+      }
     } catch (e) {
       setState(() {
         error = e.toString();
@@ -234,6 +246,13 @@ class _DmPageState extends State<DmPage> {
             ),
         ]),
         subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: (conv['unread'] is num && (conv['unread'] as num) > 0)
+            ? Badge(
+                label: Text(conv['unread'] > 99
+                    ? '99+'
+                    : '${(conv['unread'] as num).round()}'),
+              )
+            : null,
         onTap: () {
           final uid = peer['id'] as int? ?? 0;
           Navigator.of(context)
@@ -243,7 +262,10 @@ class _DmPageState extends State<DmPage> {
                         uid: uid,
                         name: peer['display_name']?.toString(),
                       )))
-              .then((_) => _load());
+              .then((_) {
+            _load();
+            widget.app.refreshUnreadDM();
+          });
         },
       ));
     }
@@ -383,6 +405,7 @@ class _DmChatPageState extends State<DmChatPage> {
   @override
   void initState() {
     super.initState();
+    _jumpToBottom = true;
     _load(initial: true);
     _scroll.addListener(_onScroll);
     // 定时刷新：每 4 秒检查是否有新消息（对方发来的）
@@ -567,6 +590,43 @@ class _DmChatPageState extends State<DmChatPage> {
     }
   }
 
+  Future<void> _sendImage() async {
+    try {
+      final picker = ImagePicker();
+      final XFile? picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      setState(() => sending = true);
+      final req = http.MultipartRequest(
+        'POST',
+        Uri.parse('${widget.app.api.baseUrl}/api/upload/media'),
+      );
+      req.headers['Authorization'] = 'Bearer ${widget.app.api.token}';
+      req.files.add(await http.MultipartFile.fromPath('file', picked.path));
+      final res = await req.send();
+      final body = await res.stream.bytesToString();
+      final data = jsonDecode(body);
+      final url = (data is Map ? (data['url'] ?? '') : '').toString();
+      if (url.isEmpty) throw Exception('上传失败');
+      // 上传成功后作为 image 类型消息发送
+      await widget.app.api.post('/api/dm', {
+        'to_id': widget.uid,
+        'content': url,
+        'type': 'image',
+      });
+      if (mounted) {
+        setState(() => sending = false);
+        await _load(initial: true);
+      }
+    } catch (e) {
+      if (mounted) setState(() => sending = false);
+      _snack('发送图片失败：$e');
+    }
+  }
+
   void _scrollToBottomSoon() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
@@ -699,6 +759,11 @@ class _DmChatPageState extends State<DmChatPage> {
                             ),
                             const SizedBox(height: 8),
                             Row(children: [
+                              IconButton(
+                                tooltip: '发送图片',
+                                icon: const Icon(Icons.image_outlined),
+                                onPressed: sending ? null : _sendImage,
+                              ),
                               Expanded(
                                 child: TextField(
                                   controller: _input,
