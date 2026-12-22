@@ -26,7 +26,10 @@ jobs:
         run: flutter --version
 
       - name: 生成 iOS 工程目录
-        run: flutter create --platforms=ios --project-name maka_rebuild --no-pub .
+        run: |
+          flutter create --platforms=ios --project-name maka_rebuild --no-pub .
+          # 删除 flutter create 自动生成的模板测试（引用不存在的 MyApp/material_ui），避免 analyze 噪音
+          rm -f test/widget_test.dart
 
       - name: 配置 Info.plist 权限与网络
         run: |
@@ -47,9 +50,17 @@ jobs:
       - name: 安装依赖
         run: flutter pub get
 
-      - name: 分析代码（仅警告，不阻断构建）
-        continue-on-error: true
-        run: flutter analyze || true
+      - name: 分析代码（error 阻断，warning/info 不阻断）
+        # 只让 error 级问题阻断构建（如 const 参数非常量这类致命编译错误），
+        # info/warning 级（deprecated、withOpacity 等）不阻断。
+        # 用 grep 判定而非 --fatal-* flag，避免不同 Flutter 版本 flag 差异。
+        run: |
+          flutter analyze > /tmp/analyze.log 2>&1 || true
+          cat /tmp/analyze.log
+          if grep -qE 'error .*•' /tmp/analyze.log; then
+            echo "::error::flutter analyze 发现 error 级问题，终止构建"
+            exit 1
+          fi
 
       - name: 编译 iOS（无签名）
         # Flutter 3.50 用 Swift Package Manager 管理插件，无需 Podfile。
@@ -60,15 +71,32 @@ jobs:
           echo "=== 查找生成的 Runner.app ==="
           find build/ios -name "Runner.app" -type d 2>/dev/null || true
           if [ -d "build/ios/iphoneos/Runner.app" ]; then
+            APP="build/ios/iphoneos/Runner.app"
             echo "Runner.app 已生成（iphoneos）"
           elif [ -d "build/ios/Release-iphoneos/Runner.app" ]; then
+            APP="build/ios/Release-iphoneos/Runner.app"
             mkdir -p build/ios/iphoneos
-            cp -R build/ios/Release-iphoneos/Runner.app build/ios/iphoneos/Runner.app
+            cp -R "$APP" build/ios/iphoneos/Runner.app
+            APP="build/ios/iphoneos/Runner.app"
             echo "Runner.app 已生成（Release-iphoneos，已复制）"
           else
             echo "::error::未找到 Runner.app，编译确实失败"
             exit 1
           fi
+          echo "=== 校验 Runner.app 完整性（防止 Dart AOT 失败产生空壳） ==="
+          echo "主二进制大小:"; ls -lh "$APP/Runner" 2>/dev/null || echo "缺少 Runner 主二进制"
+          echo "App.framework:"; ls -lh "$APP/Frameworks/App.framework/App" 2>/dev/null || echo "缺少 App.framework"
+          # 主二进制必须存在且 > 1MB，否则视为编译失败
+          if [ ! -f "$APP/Runner" ] || [ "$(stat -f%z "$APP/Runner" 2>/dev/null || echo 0)" -lt 1000000 ]; then
+            echo "::error::Runner 主二进制缺失或过小，Dart 编译未成功，终止打包"
+            exit 1
+          fi
+          # Flutter AOT 产物 App.framework 必须存在
+          if [ ! -f "$APP/Frameworks/App.framework/App" ]; then
+            echo "::error::App.framework 缺失，Flutter AOT 编译未成功，终止打包"
+            exit 1
+          fi
+          echo "Runner.app 完整性校验通过"
 
       - name: 打包为未签名 IPA
         run: |

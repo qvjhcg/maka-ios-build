@@ -430,7 +430,7 @@ class _HomePageState extends State<HomePage> {
             tooltip: '搜索',
             icon: const Icon(Icons.search_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const SearchPage(app: app),
+              builder: (_) => SearchPage(app: app),
             )),
           ),
           IconButton(
