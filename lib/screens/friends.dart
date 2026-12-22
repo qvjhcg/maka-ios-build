@@ -47,7 +47,8 @@ class _FriendsPageState extends State<FriendsPage> {
     }
   }
 
-  Future<void> _handle(int id, bool accept) async {
+  Future<void> _handle(dynamic id, bool accept) async {
+    if (id == null) return;
     try {
       await widget.app.api.post('/api/friends/${accept ? 'accept' : 'reject'}/$id');
       _load();
@@ -184,11 +185,11 @@ class _FriendsPageState extends State<FriendsPage> {
                           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                             IconButton(
                               icon: const Icon(Icons.check, color: Colors.green),
-                              onPressed: () => _handle(r['id'] as int, true),
+                              onPressed: () => _handle(r['id'], true),
                             ),
                             IconButton(
                               icon: const Icon(Icons.close, color: Colors.red),
-                              onPressed: () => _handle(r['id'] as int, false),
+                              onPressed: () => _handle(r['id'], false),
                             ),
                           ]),
                         ),

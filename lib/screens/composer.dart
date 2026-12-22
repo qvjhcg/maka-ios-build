@@ -1,7 +1,4 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
@@ -44,23 +41,10 @@ class _ComposerPageState extends State<ComposerPage> {
       );
       if (picked == null) return;
       setState(() => _uploading = true);
-      final req = http.MultipartRequest(
-        'POST',
-        Uri.parse('${widget.app.api.baseUrl}/api/upload/media'),
-      );
-      req.headers['Authorization'] = 'Bearer ${widget.app.api.token}';
-      req.files.add(await http.MultipartFile.fromPath('file', picked.path));
-      final res = await req.send();
-      final body = await res.stream.bytesToString();
-      final data = jsonDecode(body);
-      final url = (data is Map ? (data['url'] ?? '') : '').toString();
-      if (url.isNotEmpty && mounted) {
-        setState(() => _images.add(url));
-      } else {
-        _snack('上传失败：${data is Map ? (data['error'] ?? '无返回地址') : data}');
-      }
+      final url = await widget.app.api.uploadMedia(picked.path);
+      if (mounted) setState(() => _images.add(url));
     } catch (e) {
-      _snack('上传失败: $e');
+      _snack('上传失败：$e');
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
@@ -278,9 +262,7 @@ class _ComposerPageState extends State<ComposerPage> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(6),
                         child: Image.network(
-                          _images[i].startsWith('http')
-                              ? _images[i]
-                              : '${widget.app.api.baseUrl}${_images[i]}',
+                          widget.app.api.fullUrl(_images[i]),
                           width: 80,
                           height: 80,
                           fit: BoxFit.cover,

@@ -64,9 +64,11 @@ class _VoiceBubbleState extends State<VoiceBubble> {
     try {
       if (_playing) {
         await _player.pause();
-      } else if (_started) {
+      } else if (_started && _position > Duration.zero) {
+        // 暂停中：继续播放
         await _player.resume();
       } else {
+        // 未播放，或已播放到结尾：重新播放
         await _player.play(UrlSource(widget.url));
         _started = true;
       }

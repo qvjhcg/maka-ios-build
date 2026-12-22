@@ -295,7 +295,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                       backgroundImage: author['avatar'] != null &&
                                               author['avatar'].toString().isNotEmpty
                                           ? NetworkImage(
-                                              '${widget.app.api.baseUrl}${author['avatar']}')
+                                              widget.app.api.fullUrl(author['avatar'].toString()))
                                           : null,
                                       child: author['avatar'] == null ||
                                               author['avatar'].toString().isEmpty
@@ -334,9 +334,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                       .map((u) => ClipRRect(
                                             borderRadius: BorderRadius.circular(6),
                                             child: Image.network(
-                                              u.startsWith('http')
-                                                  ? u
-                                                  : '${widget.app.api.baseUrl}$u',
+                                              widget.app.api.fullUrl(u),
                                               width: 100,
                                               height: 100,
                                               fit: BoxFit.cover,

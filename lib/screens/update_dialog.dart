@@ -7,7 +7,7 @@ import '../app_state.dart';
 /// 检查更新（比对 /downloads/version.json）。
 class UpdateChecker {
   static const String currentVersion = '0.5.0';
-  static const int currentBuild = 15;
+  static const int currentBuild = 16;
 
   static Future<Map<String, dynamic>?> check(AppState app) async {
     try {

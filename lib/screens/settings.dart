@@ -101,11 +101,11 @@ class _SettingsPageState extends State<SettingsPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('当前版本：0.5.0（build 15）'),
+              const Text('当前版本：0.5.0（build 16）'),
               const SizedBox(height: 8),
               Text('最新版本：$latest（build $build）'),
               const SizedBox(height: 8),
-              Text('下载：${widget.app.api.baseUrl}$url',
+              Text('下载：${widget.app.api.fullUrl(url)}',
                   style: const TextStyle(fontSize: 12)),
             ],
           ),
@@ -140,7 +140,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     leading: CircleAvatar(
                       radius: 22,
                       backgroundImage: u['avatar'] != null && u['avatar'].toString().isNotEmpty
-                          ? NetworkImage('${widget.app.api.baseUrl}${u['avatar']}')
+                          ? NetworkImage(widget.app.api.fullUrl(u['avatar'].toString()))
                           : null,
                       child: u['avatar'] == null || u['avatar'].toString().isEmpty
                           ? Text((u['display_name']?.toString() ?? '?').substring(0, 1))

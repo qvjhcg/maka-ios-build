@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
@@ -120,7 +118,8 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     }
   }
 
-  Future<void> _approve(int uid, bool accept) async {
+  Future<void> _approve(dynamic uid, bool accept) async {
+    if (uid == null) return;
     try {
       await widget.app.api
           .post('/api/groups/${widget.groupId}/requests/$uid', {'approve': accept});
@@ -261,17 +260,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           imageQuality: 85,
         );
         if (picked == null) return;
-        final req = http.MultipartRequest(
-          'POST',
-          Uri.parse('${widget.app.api.baseUrl}/api/upload/media'),
-        );
-        req.headers['Authorization'] = 'Bearer ${widget.app.api.token}';
-        req.files.add(await http.MultipartFile.fromPath('file', picked.path));
-        final res = await req.send();
-        final body = await res.stream.bytesToString();
-        final data = jsonDecode(body);
-        url = (data is Map ? (data['url'] ?? '') : '').toString();
-        if (url.isEmpty) throw Exception('上传失败');
+        url = await widget.app.api.uploadMedia(picked.path);
       } else {
         // 语音由 VoiceRecorderButton 上传后回调，这里不直接用
         return;
@@ -284,10 +273,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     }
   }
 
-  Widget _chatContent(Map<String, dynamic> m) {
+  Widget _chatContent(Map<String, dynamic> m, {bool mine = false}) {
     final t = m['type']?.toString() ?? 'text';
     final content = m['content']?.toString() ?? '';
-    final url = content.startsWith('http') ? content : '${widget.app.api.baseUrl}$content';
+    final url = widget.app.api.fullUrl(content);
     if (t == 'image') {
       return ClipRRect(
         borderRadius: BorderRadius.circular(8),
@@ -304,6 +293,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       return VoiceBubble(
         url: url,
         duration: (m['duration'] is num) ? (m['duration'] as num).round() : 0,
+        mine: mine,
       );
     }
     return Text(content);
@@ -354,7 +344,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                                   .toString(),
                                   style: const TextStyle(
                                       fontSize: 10, color: Colors.grey)),
-                            _chatContent(m),
+                            _chatContent(m, mine: fromMe),
                           ],
                         ),
                       ),
@@ -582,12 +572,12 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               IconButton(
                 icon: const Icon(Icons.check, color: Colors.green),
                 onPressed: () =>
-                    _approve((r['id'] ?? r['user_id']) as int, true),
+                    _approve((r['id'] ?? r['user_id']), true),
               ),
               IconButton(
                 icon: const Icon(Icons.close, color: Colors.red),
                 onPressed: () =>
-                    _approve((r['id'] ?? r['user_id']) as int, false),
+                    _approve((r['id'] ?? r['user_id']), false),
               ),
             ]),
           ),

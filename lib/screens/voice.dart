@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
@@ -82,28 +80,9 @@ class _VoiceRecorderButtonState extends State<VoiceRecorderButton> {
     if (path == null) return;
     setState(() => _uploading = true);
     try {
-      // 正确路由是 /api/upload/media（之前误写成 /api/upload-media → 404 HTML → jsonDecode 报 unexpected char）
-      final req = http.MultipartRequest(
-        'POST',
-        Uri.parse('${widget.app.api.baseUrl}/api/upload/media'),
-      );
-      req.headers['Authorization'] = 'Bearer ${widget.app.api.token}';
-      req.files.add(await http.MultipartFile.fromPath('file', path));
-      final res = await req.send();
-      final body = await res.stream.bytesToString();
-      dynamic data;
-      try {
-        data = jsonDecode(body);
-      } catch (_) {
-        _snack('上传失败（${res.statusCode}）: ${body.length > 120 ? body.substring(0, 120) : body}');
-        return;
-      }
-      final url = (data is Map ? (data['url'] ?? '') : '').toString();
-      if (url.isNotEmpty) {
-        widget.onSend(url, dur);
-      } else {
-        _snack('上传失败：${data is Map ? (data['error'] ?? '无返回地址') : data}');
-      }
+      // 统一走 /api/upload/media（带状态码与错误信息处理，见 Api.uploadMedia）
+      final url = await widget.app.api.uploadMedia(path!);
+      widget.onSend(url, dur);
     } catch (e) {
       _snack('上传失败：$e');
     } finally {

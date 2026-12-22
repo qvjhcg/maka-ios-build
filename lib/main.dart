@@ -37,7 +37,18 @@ class _MakaAppState extends State<MakaApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: '玛卡之声社区',
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
+      theme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: Colors.indigo,
+        // 全局关闭 AppBar 的 M3 表面染色与滚动阴影，避免与 IndexedStack 子页
+        // 叠加出半透明"阴影笼罩"（尤其私信页）。
+        appBarTheme: const AppBarTheme(
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+        ),
+      ),
       home: ListenableBuilder(
         listenable: app,
         builder: (ctx, __) {
@@ -79,9 +90,14 @@ class _HomeShellState extends State<HomeShell> {
     final unread = app.unreadDM;
     return Scaffold(
       // 注意：不设全局 appBar，避免与子页自己的 AppBar 叠加成"遮罩"。
+      // 显式不透明背景，避免外层与子 Scaffold 表面色半透明叠加发灰。
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: IndexedStack(index: index, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
+        // 关闭 M3 底部导航默认 elevation=3 向上投射的阴影（会笼罩 body）。
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
         onDestinationSelected: (i) {
           setState(() => index = i);
           // 进入私信页时刷新未读

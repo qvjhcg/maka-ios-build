@@ -1,7 +1,4 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
@@ -99,17 +96,7 @@ class _ChatGroupPageState extends State<ChatGroupPage> {
         imageQuality: 85,
       );
       if (picked == null) return;
-      final req = http.MultipartRequest(
-        'POST',
-        Uri.parse('${widget.app.api.baseUrl}/api/upload/media'),
-      );
-      req.headers['Authorization'] = 'Bearer ${widget.app.api.token}';
-      req.files.add(await http.MultipartFile.fromPath('file', picked.path));
-      final res = await req.send();
-      final body = await res.stream.bytesToString();
-      final data = jsonDecode(body);
-      final url = (data is Map ? (data['url'] ?? '') : '').toString();
-      if (url.isEmpty) throw Exception('上传失败');
+      final url = await widget.app.api.uploadMedia(picked.path);
       await widget.app.api.post(
         '/api/chats/${widget.chatId}/messages',
         {'content': url, 'type': 'image'},
@@ -251,12 +238,10 @@ class _ChatGroupPageState extends State<ChatGroupPage> {
     }
   }
 
-  Widget _buildContent(Map<String, dynamic> m) {
+  Widget _buildContent(Map<String, dynamic> m, {bool mine = false}) {
     final t = m['type']?.toString() ?? 'text';
     final content = m['content']?.toString() ?? '';
-    final url = content.startsWith('http')
-        ? content
-        : '${widget.app.api.baseUrl}$content';
+    final url = widget.app.api.fullUrl(content);
     if (t == 'image' || content.toLowerCase().endsWith('.jpg') ||
         content.toLowerCase().endsWith('.png') ||
         content.toLowerCase().endsWith('.jpeg') ||
@@ -279,6 +264,7 @@ class _ChatGroupPageState extends State<ChatGroupPage> {
       return VoiceBubble(
         url: url,
         duration: (m['duration'] is num) ? (m['duration'] as num).round() : 0,
+        mine: mine,
       );
     }
     return Text(content);
@@ -401,7 +387,7 @@ class _ChatGroupPageState extends State<ChatGroupPage> {
                                     Text((m['display_name'] ?? '').toString(),
                                         style: const TextStyle(
                                             fontSize: 10, color: Colors.grey)),
-                                  _buildContent(m),
+                                  _buildContent(m, mine: fromMe),
                                 ],
                               ),
                             ),

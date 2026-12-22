@@ -55,6 +55,10 @@ zip -qry maka-community-0.5.0-ios.ipa Payload
 
 ## 已知限制
 
-- 发帖选图功能依赖手动输入图片路径或 URL（原源码即如此），iOS 上无法访问沙箱外的绝对路径，建议填图片 URL。
+- 发帖/私信/群聊/小社区聊天室均已接入系统相册选图（`image_picker`），
+  并统一走 `/api/upload/media` 上传（见 `lib/api_base.dart` 的 `uploadMedia`）。
+  iOS 所需的 `NSPhotoLibraryUsageDescription` / `NSCameraUsageDescription` /
+  `NSMicrophoneUsageDescription` 已由 `.github/workflows/build-ios.yml` 自动写入 Info.plist，
+  无需再手动填写图片 URL。
 - 小程序 WebView 使用 `WKWebView`，iOS 12+ 均支持。
 - 本构建未经 App Store 审核，请勿用于商业分发。

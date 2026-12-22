@@ -346,7 +346,7 @@ class _HomePageState extends State<HomePage> {
               radius: 20,
               backgroundImage: profile?['avatar'] != null &&
                       profile!['avatar'].toString().isNotEmpty
-                  ? NetworkImage('${app.api.baseUrl}${profile['avatar']}')
+                  ? NetworkImage(app.api.fullUrl(profile!['avatar'].toString()))
                   : null,
               child: profile?['avatar'] == null ||
                       profile!['avatar'].toString().isEmpty
@@ -592,7 +592,7 @@ class _PostCard extends StatelessWidget {
                       radius: 16,
                       backgroundImage: author['avatar'] != null &&
                               author['avatar'].toString().isNotEmpty
-                          ? NetworkImage('${app.api.baseUrl}${author['avatar']}')
+                          ? NetworkImage(app.api.fullUrl(author['avatar'].toString()))
                           : null,
                       child: author['avatar'] == null ||
                               author['avatar'].toString().isEmpty
@@ -653,7 +653,7 @@ class _PostCard extends StatelessWidget {
                       .map((u) => ClipRRect(
                             borderRadius: BorderRadius.circular(6),
                             child: Image.network(
-                              u.startsWith('http') ? u : '${app.api.baseUrl}$u',
+                              app.api.fullUrl(u),
                               width: 90,
                               height: 90,
                               fit: BoxFit.cover,

@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
@@ -20,7 +18,8 @@ class DmPage extends StatefulWidget {
   State<DmPage> createState() => _DmPageState();
 }
 
-class _DmPageState extends State<DmPage> {
+class _DmPageState extends State<DmPage> with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
   int tab = 0; // 0=私信 1=群聊
   List<dynamic> conversations = [];
   List<dynamic> chats = [];
@@ -31,7 +30,14 @@ class _DmPageState extends State<DmPage> {
   @override
   void initState() {
     super.initState();
+    _tabs = TabController(length: 2, vsync: this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -118,11 +124,23 @@ class _DmPageState extends State<DmPage> {
     }
   }
 
+  /// 取名字首字，空昵称兜底为「?」，避免空字符串 substring 崩溃。
+  String _initial(String? s) {
+    final t = (s ?? '').trim();
+    return t.isEmpty ? '?' : t.substring(0, 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // 关闭 M3 表面染色与滚动阴影叠加，避免与外层 Scaffold 叠出"阴影笼罩"。
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        title: const Text('私信'),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        title: Text(tab == 0 ? '私信' : '群聊'),
         actions: [
           if (tab == 0)
             IconButton(
@@ -147,6 +165,7 @@ class _DmPageState extends State<DmPage> {
           ),
         ],
         bottom: TabBar(
+          controller: _tabs,
           onTap: (i) => setState(() => tab = i),
           tabs: const [
             Tab(text: '私信'),
@@ -231,10 +250,10 @@ class _DmPageState extends State<DmPage> {
       children.add(ListTile(
         leading: CircleAvatar(
           backgroundImage: peer['avatar'] != null && peer['avatar'].toString().isNotEmpty
-              ? NetworkImage('${widget.app.api.baseUrl}${peer['avatar']}')
+              ? NetworkImage(widget.app.api.fullUrl(peer['avatar'].toString()))
               : null,
           child: peer['avatar'] == null || peer['avatar'].toString().isEmpty
-              ? Text((peer['display_name']?.toString() ?? '?').substring(0, 1))
+              ? Text(_initial(peer['display_name']?.toString()))
               : null,
         ),
         title: Row(children: [
@@ -344,7 +363,7 @@ class _DmPageState extends State<DmPage> {
   Widget _chatTile(Map<String, dynamic> c) {
     return ListTile(
             leading: CircleAvatar(
-              child: Text((c['name']?.toString() ?? '?').substring(0, 1)),
+              child: Text(_initial(c['name']?.toString())),
             ),
             title: Text(c['name']?.toString() ?? '群聊',
                 style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -601,17 +620,7 @@ class _DmChatPageState extends State<DmChatPage> {
       );
       if (picked == null) return;
       setState(() => sending = true);
-      final req = http.MultipartRequest(
-        'POST',
-        Uri.parse('${widget.app.api.baseUrl}/api/upload/media'),
-      );
-      req.headers['Authorization'] = 'Bearer ${widget.app.api.token}';
-      req.files.add(await http.MultipartFile.fromPath('file', picked.path));
-      final res = await req.send();
-      final body = await res.stream.bytesToString();
-      final data = jsonDecode(body);
-      final url = (data is Map ? (data['url'] ?? '') : '').toString();
-      if (url.isEmpty) throw Exception('上传失败');
+      final url = await widget.app.api.uploadMedia(picked.path);
       // 上传成功后作为 image 类型消息发送
       await widget.app.api.post('/api/dm', {
         'to_id': widget.uid,
@@ -643,10 +652,10 @@ class _DmChatPageState extends State<DmChatPage> {
     }
   }
 
-  Widget _bubble(Map<String, dynamic> m) {
+  Widget _bubble(Map<String, dynamic> m, {bool mine = false}) {
     final t = m['type']?.toString() ?? 'text';
     final content = m['content']?.toString() ?? '';
-    final url = content.startsWith('http') ? content : '${widget.app.api.baseUrl}$content';
+    final url = widget.app.api.fullUrl(content);
     if (t == 'image') {
       return ClipRRect(
         borderRadius: BorderRadius.circular(8),
@@ -664,6 +673,7 @@ class _DmChatPageState extends State<DmChatPage> {
       return VoiceBubble(
         url: url,
         duration: (m['duration'] is num) ? (m['duration'] as num).round() : 0,
+        mine: mine,
       );
     }
     if (t == 'video') return const Text('[视频]');
@@ -674,7 +684,14 @@ class _DmChatPageState extends State<DmChatPage> {
   Widget build(BuildContext context) {
     final me = widget.app.user?['id'];
     return Scaffold(
-      appBar: AppBar(title: Text(widget.name ?? '私信')),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: AppBar(
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        title: Text(widget.name ?? '私信'),
+      ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : error != null
@@ -722,7 +739,7 @@ class _DmChatPageState extends State<DmChatPage> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      _bubble(m),
+                                      _bubble(m, mine: fromMe),
                                       if (pending)
                                         const Padding(
                                           padding: EdgeInsets.only(left: 6),

@@ -102,7 +102,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           radius: 26,
                           backgroundImage: u['avatar'] != null &&
                                   u['avatar'].toString().isNotEmpty
-                              ? NetworkImage('${widget.app.api.baseUrl}${u['avatar']}')
+                              ? NetworkImage(widget.app.api.fullUrl(u['avatar'].toString()))
                               : null,
                           child: u['avatar'] == null ||
                                   u['avatar'].toString().isEmpty
