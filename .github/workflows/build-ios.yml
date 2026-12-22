@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     name: 在 macOS 上编译 Flutter iOS
-    runs-on: macos-latest        # 自带 Xcode + CocoaPods（不要用 macos-14）
+    runs-on: macos-15-intel       # 自带 Xcode；macos-latest 排队拥堵时改用 Intel 队列
     timeout-minutes: 45
 
     steps:
