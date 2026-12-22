@@ -41,7 +41,11 @@ jobs:
           d['NSMicrophoneUsageDescription'] = '用于发送语音消息'
           d['NSPhotoLibraryUsageDescription'] = '用于选择图片发送消息和发布动态'
           d['NSCameraUsageDescription'] = '用于拍照发送消息和发布动态'
-          d['NSAppTransportSecurity'] = {'NSAllowsArbitraryLoadsInWebContent': True}
+          # 允许任意网络加载：语音(audioplayers)、图片、内嵌网页均可能走 http/自建证书
+          d['NSAppTransportSecurity'] = {
+              'NSAllowsArbitraryLoads': True,
+              'NSAllowsArbitraryLoadsInWebContent': True,
+          }
           with open(p, 'wb') as f:
               plistlib.dump(d, f)
           print('Info.plist 已配置')

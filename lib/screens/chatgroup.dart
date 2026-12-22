@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
+import '../widgets/voice_bubble.dart';
 import 'voice.dart';
 
 /// 群聊内部页：消息 + 成员管理 + 邀请 + 退出。
@@ -275,11 +276,10 @@ class _ChatGroupPageState extends State<ChatGroupPage> {
       );
     }
     if (t == 'voice') {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.volume_up, size: 18),
-        const SizedBox(width: 6),
-        Text('${m['duration'] ?? 0} 秒语音'),
-      ]);
+      return VoiceBubble(
+        url: url,
+        duration: (m['duration'] is num) ? (m['duration'] as num).round() : 0,
+      );
     }
     return Text(content);
   }

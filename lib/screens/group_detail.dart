@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
+import '../widgets/voice_bubble.dart';
 import 'voice.dart';
 
 /// 小社区内部页（动态 / 群聊聊天室 / 成员 / 申请审批 / 加入退出 / 群主设置）。
@@ -88,7 +89,23 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     }
   }
 
-  bool get _isMember => group?['is_member'] == true || group?['is_member'] == 1;
+  // 后端 /api/groups/{id} 返回 group.my_role（有值即已加入：owner/admin/member），
+  // Web 端以 !!my_role 判断成员。旧代码误用不存在的 is_member 字段，导致已加入
+  // 仍被判为未加入 → 反复提示"申请加入"、聊天室被锁。
+  bool get _isMember {
+    final role = group?['my_role']?.toString() ?? '';
+    if (role.isNotEmpty) return true;
+    if (group?['is_member'] == true || group?['is_member'] == 1) return true;
+    // 兜底：members 数组里含当前用户也算成员
+    final me = widget.app.user?['id'];
+    if (me != null) {
+      for (final m in members) {
+        if (m is Map && (m['id'] == me || m['user_id'] == me)) return true;
+      }
+    }
+    return false;
+  }
+
   bool get _isOwner =>
       group?['my_role']?.toString() == 'owner' ||
       widget.app.user?['id'] == group?['owner_id'];
@@ -284,11 +301,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       );
     }
     if (t == 'voice') {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.volume_up, size: 18),
-        const SizedBox(width: 6),
-        Text('${m['duration'] ?? 0} 秒语音'),
-      ]);
+      return VoiceBubble(
+        url: url,
+        duration: (m['duration'] is num) ? (m['duration'] as num).round() : 0,
+      );
     }
     return Text(content);
   }

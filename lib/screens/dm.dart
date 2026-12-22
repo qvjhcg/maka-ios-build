@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../app_state.dart';
+import '../widgets/voice_bubble.dart';
 import 'voice.dart';
 import 'dm_start.dart';
 import 'chatgroup.dart';
@@ -660,11 +661,10 @@ class _DmChatPageState extends State<DmChatPage> {
       );
     }
     if (t == 'voice') {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.volume_up, size: 18),
-        const SizedBox(width: 6),
-        Text('${m['duration'] ?? 0} 秒语音'),
-      ]);
+      return VoiceBubble(
+        url: url,
+        duration: (m['duration'] is num) ? (m['duration'] as num).round() : 0,
+      );
     }
     if (t == 'video') return const Text('[视频]');
     return Text(content);
