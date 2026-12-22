@@ -1,0 +1,86 @@
+name: 构建 Android APK + Linux 桌面版
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: 构建 Android APK（release）
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Flutter（stable）
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 显示版本
+        run: flutter --version && java -version
+
+      - name: 清理本地 SDK 路径配置
+        run: rm -f android/local.properties
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 构建 Android APK（release）
+        run: flutter build apk --release
+
+      - name: 校验 APK
+        run: |
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
+          file build/app/outputs/flutter-apk/app-release.apk
+
+      - name: 上传 APK 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: maka-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  build-linux:
+    name: 构建 Linux 桌面版（release）
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Linux 桌面构建依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libayatana-appindicator3-dev
+
+      - name: 安装 Flutter（stable）
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 显示版本
+        run: flutter --version
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 构建 Linux 桌面版（release）
+        run: flutter build linux --release
+
+      - name: 打包 Linux 版为 tar.xz
+        run: |
+          cd build/linux/x64/release/bundle
+          tar -cJf "$GITHUB_WORKSPACE/maka-linux-x64.tar.xz" .
+          ls -lh "$GITHUB_WORKSPACE/maka-linux-x64.tar.xz"
+
+      - name: 上传 Linux 版产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: maka-linux-x64
+          path: maka-linux-x64.tar.xz
+          if-no-files-found: error
+          retention-days: 30
